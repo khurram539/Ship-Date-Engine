@@ -161,16 +161,16 @@ Example response when not found:
 }
 ```
 
-### GET /cache/cleanup
+### POST /cache/cleanup
 Deletes cached lookup entries older than the supplied number of days.
 
 Query parameter:
-- `days` (optional, default `30`)
+- `days` (optional, default `30`, minimum `1`)
 
 Example:
 
 ```bash
-curl "http://localhost:8001/cache/cleanup?days=30"
+curl -X POST "http://localhost:8001/cache/cleanup?days=30"
 ```
 
 Example response:

@@ -1,7 +1,8 @@
 """REST API endpoints for Ship Date Engine."""
-from fastapi import FastAPI, File, UploadFile, Form, HTTPException
+import uuid
 from pathlib import Path
-import json
+
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
 from .db import save_upload, get_cached_lookup, cleanup_old_lookups
 from .config import Config
@@ -44,20 +45,19 @@ async def upload_invoice(shipping_id: str, invoice: UploadFile = File(...), prio
 
     upload_dir = Config.UPLOADS_DIR
     upload_dir.mkdir(parents=True, exist_ok=True)
-    save_path = upload_dir / filename
-    
-    max_bytes = Config.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    save_path = upload_dir / f"{uuid.uuid4().hex}_{filename}"
+
+    max_bytes = Config.MAX_FILE_SIZE_BYTES
     content = await invoice.read(max_bytes + 1)
     if len(content) > max_bytes:
         raise HTTPException(status_code=413, detail="File too large")
-    
-    with open(save_path, "wb") as buffer:
-        buffer.write(content)
-    
+
+    save_path.write_bytes(content)
+
     save_upload(filename, str(save_path), {
-        "shipping_id": shipping_id, 
+        "shipping_id": shipping_id,
         "priority": priority,
-        "size_bytes": len(content)
+        "size_bytes": len(content),
     })
     return {"message": "Invoice uploaded successfully", "file": str(save_path)}
 
@@ -67,13 +67,12 @@ async def lookup_shipping(shipping_id: str):
     """Retrieve cached shipping decision for a shipping ID."""
     cached = get_cached_lookup(shipping_id)
     if cached:
-        result = json.loads(cached) if isinstance(cached, str) else cached
-        return {"shipping_id": shipping_id, "cached": True, "result": result}
+        return {"shipping_id": shipping_id, "cached": True, "result": cached}
     return {"message": "Shipping ID not found in cache", "shipping_id": shipping_id}
 
 
-@app.get("/cache/cleanup")
-async def cleanup_cache(days: int = 30):
+@app.post("/cache/cleanup")
+async def cleanup_cache(days: int = Query(default=30, ge=1)):
     """Clean up old cache entries."""
     count = cleanup_old_lookups(days)
     return {"cleared": count, "days_threshold": days}

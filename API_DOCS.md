@@ -19,8 +19,8 @@ Validation includes:
 ### `POST /lookup/{shipping_id}`
 Returns any cached lookup result stored for the shipping ID.
 
-### `GET /cache/cleanup?days=30`
-Deletes cached lookup rows older than the requested age in days.
+### `POST /cache/cleanup?days=30`
+Deletes cached lookup rows older than the requested age in days (`days` must be at least 1).
 
 ## Running locally
 
